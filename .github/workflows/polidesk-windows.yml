@@ -91,6 +91,7 @@ jobs:
                   m.insert("relay-server".to_owned(), "rd.polisoftware.com.br".to_owned());
                   m.insert("api-server".to_owned(), "https://rdapi.polisoftware.com.br".to_owned());
                   m.insert("key".to_owned(), "Jei07Jdm8oKzo+DPjwSTOJILXog3ruUPxb78IquCanU=".to_owned());
+                  m.insert("allow-remote-config-modification".to_owned(), "Y".to_owned());
               }'''
           s = s.replace(anchor2, anchor2 + fixed, 1)
           open(p, 'w', encoding='utf-8').write(s)
