@@ -80,6 +80,19 @@ jobs:
           anchor = 'fn get_api_server_(api: String, custom: String) -> String {'
           assert anchor in s, 'anchor get_api_server_ nao encontrado'
           s = s.replace(anchor, anchor + '\n    if true { return "https://rdapi.polisoftware.com.br".to_owned(); }', 1)
+          # Campos fixos visiveis e travados na UI (mesmo mecanismo do custom client Pro:
+          # OVERWRITE_SETTINGS tem precedencia em Config::get_option e trava o campo)
+          anchor2 = 'pub fn load_custom_client() {'
+          assert anchor2 in s, 'anchor load_custom_client nao encontrado'
+          fixed = '''
+              {
+                  let mut m = config::OVERWRITE_SETTINGS.write().unwrap();
+                  m.insert("custom-rendezvous-server".to_owned(), "rd.polisoftware.com.br".to_owned());
+                  m.insert("relay-server".to_owned(), "rd.polisoftware.com.br".to_owned());
+                  m.insert("api-server".to_owned(), "https://rdapi.polisoftware.com.br".to_owned());
+                  m.insert("key".to_owned(), "Jei07Jdm8oKzo+DPjwSTOJILXog3ruUPxb78IquCanU=".to_owned());
+              }'''
+          s = s.replace(anchor2, anchor2 + fixed, 1)
           open(p, 'w', encoding='utf-8').write(s)
           EOF
           # Falha o build se alguma substituicao nao pegou
@@ -87,6 +100,8 @@ jobs:
           grep -q 'rd.polisoftware.com.br' "$CFG"
           grep -q 'Jei07Jdm8oKzo' "$CFG"
           grep -q 'rdapi.polisoftware.com.br' src/common.rs
+          grep -q 'OVERWRITE_SETTINGS' src/common.rs
+          grep -q 'custom-rendezvous-server".to_owned(), "rd.polisoftware.com.br' src/common.rs
           echo "Customizacao aplicada com sucesso."
 
       - name: Restore bridge files
@@ -225,9 +240,14 @@ jobs:
         shell: bash
         run: |
           sed -i '/dpiAware/d' res/manifest.xml
+          # A instalacao (install_me) so faz XCOPY da pasta extraida e tudo (servico,
+          # atalhos, uninstall) aponta para {APP_NAME}.exe = PoliDesk.exe -> o exe
+          # principal PRECISA ja se chamar PoliDesk.exe antes de empacotar.
+          mv ./rustdesk/rustdesk.exe ./rustdesk/PoliDesk.exe
+          ls -l ./rustdesk/PoliDesk.exe
           pushd ./libs/portable
           pip3 install -r requirements.txt
-          python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/rustdesk.exe
+          python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/PoliDesk.exe
           popd
           mkdir -p ./SignOutput
           mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/polidesk-${{ env.VERSION }}-x86_64.exe
