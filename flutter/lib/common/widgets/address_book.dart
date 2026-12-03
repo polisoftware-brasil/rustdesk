@@ -465,9 +465,17 @@ class _AddressBookState extends State<AddressBook> {
             final e = tags[index];
             return tagBuilder(e);
           });
+      // Desktop: lista vertical, sempre uma tag por linha (chips lado a lado
+      // dificultam a leitura de nomes longos).
+      listView() => ListView.builder(
+          padding: EdgeInsets.zero,
+          itemCount: tags.length,
+          itemBuilder: (BuildContext context, int index) => Align(
+              alignment: Alignment.centerLeft,
+              child: tagBuilder(tags[index])));
       final maxHeight = max(MediaQuery.of(context).size.height / 6, 100.0);
       return Obx(() => stateGlobal.isPortrait.isFalse
-          ? gridView(false)
+          ? listView()
           : LimitedBox(maxHeight: maxHeight, child: gridView(true)));
     });
   }
