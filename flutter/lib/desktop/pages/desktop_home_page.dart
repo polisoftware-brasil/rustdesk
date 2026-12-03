@@ -48,6 +48,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   var watchIsInputMonitoring = false;
   var watchIsCanRecordAudio = false;
   Timer? _updateTimer;
+  Timer? _polideskCheckTimer;
   bool isCardClosed = false;
 
   final RxBool _editHover = false.obs;
@@ -843,6 +844,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     Timer(const Duration(seconds: 2), () {
       bind.mainSetCommon(key: 'polidesk-check-update', value: '');
     });
+    _polideskCheckTimer = Timer.periodic(const Duration(hours: 2), (_) {
+      bind.mainSetCommon(key: 'polidesk-check-update', value: '');
+    });
 
     screenToMap(window_size.Screen screen) => {
           'frame': {
@@ -972,6 +976,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     _uniLinksSubscription?.cancel();
     Get.delete<RxBool>(tag: 'stop-service');
     _updateTimer?.cancel();
+    _polideskCheckTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
