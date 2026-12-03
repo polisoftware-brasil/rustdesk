@@ -267,7 +267,11 @@ jobs:
           popd
           mkdir -p ./SignOutput
           mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/polidesk-${{ env.PDVER }}-x86_64.exe
-          sha256sum ./SignOutput/polidesk-${{ env.PDVER }}-x86_64.exe
+          # Copia com nome FIXO: a URL releases/latest/download/polidesk-x86_64.exe
+          # (usada pela pagina rdweb e pelo install-polidesk.ps1) aponta sempre
+          # para a ultima versao sem precisar editar pagina/script a cada release.
+          cp ./SignOutput/polidesk-${{ env.PDVER }}-x86_64.exe ./SignOutput/polidesk-x86_64.exe
+          sha256sum ./SignOutput/polidesk-*.exe
 
       - name: Upload PoliDesk exe
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
