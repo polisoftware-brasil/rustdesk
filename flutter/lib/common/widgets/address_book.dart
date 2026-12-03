@@ -14,6 +14,7 @@ import 'package:flutter_hbb/models/ab_model.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
 import 'package:url_launcher/url_launcher_string.dart';
+import '../../desktop/widgets/dragable_divider.dart';
 import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
 import 'package:get/get.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
@@ -23,6 +24,23 @@ import 'dialog.dart';
 import 'login.dart';
 
 final hideAbTagsPanel = false.obs;
+
+const double kAbTagsPanelDefaultWidth = 200.0;
+const double kAbTagsPanelMinWidth = 140.0;
+const double kAbTagsPanelMaxWidth = 420.0;
+
+// Remove acentos e baixa a caixa para busca accent/case-insensitive de tags.
+String normalizeForSearch(String s) {
+  const from = 'áàâãäåéèêëíìîïóòôõöúùûüçñýÿ';
+  const to = 'aaaaaaeeeeiiiiooooouuuucnyy';
+  final lower = s.toLowerCase();
+  final sb = StringBuffer();
+  for (final ch in lower.characters) {
+    final i = from.indexOf(ch);
+    sb.write(i >= 0 ? to[i] : ch);
+  }
+  return sb.toString();
+}
 
 class AddressBook extends StatefulWidget {
   final EdgeInsets? menuPadding;
@@ -36,6 +54,26 @@ class AddressBook extends StatefulWidget {
 
 class _AddressBookState extends State<AddressBook> {
   var menuPos = RelativeRect.fill;
+  final tagFilterText = ''.obs;
+  final tagFilterController = TextEditingController();
+  final tagsPanelWidth = kAbTagsPanelDefaultWidth.obs;
+
+  @override
+  void initState() {
+    super.initState();
+    final w =
+        double.tryParse(bind.getLocalFlutterOption(k: kOptionAbTagsPanelWidth));
+    if (w != null) {
+      tagsPanelWidth.value =
+          w.clamp(kAbTagsPanelMinWidth, kAbTagsPanelMaxWidth).toDouble();
+    }
+  }
+
+  @override
+  void dispose() {
+    tagFilterController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Obx(() {
@@ -77,33 +115,40 @@ class _AddressBookState extends State<AddressBook> {
       children: [
         Offstage(
             offstage: hideAbTagsPanel.value,
-            child: Container(
-              decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                      color: Theme.of(context).colorScheme.background)),
-              child: Container(
-                width: 200,
-                height: double.infinity,
-                child: Column(
-                  children: [
-                    _buildAbDropdown(),
-                    _buildTagHeader().marginOnly(
-                        left: 8.0,
-                        right: gFFI.abModel.legacyMode.value ? 8.0 : 0,
-                        top: gFFI.abModel.legacyMode.value ? 8.0 : 0),
-                    Expanded(
-                      child: Container(
-                        width: double.infinity,
-                        height: double.infinity,
-                        child: _buildTags(),
-                      ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                          color: Theme.of(context).colorScheme.background)),
+                  child: Container(
+                    width: tagsPanelWidth.value,
+                    height: double.infinity,
+                    child: Column(
+                      children: [
+                        _buildAbDropdown(),
+                        _buildTagHeader().marginOnly(
+                            left: 8.0,
+                            right: gFFI.abModel.legacyMode.value ? 8.0 : 0,
+                            top: gFFI.abModel.legacyMode.value ? 8.0 : 0),
+                        _buildTagFilter(),
+                        Expanded(
+                          child: Container(
+                            width: double.infinity,
+                            height: double.infinity,
+                            child: _buildTags(),
+                          ),
+                        ),
+                        _buildAbPermission(),
+                      ],
                     ),
-                    _buildAbPermission(),
-                  ],
+                  ),
                 ),
-              ),
-            ).marginOnly(right: 12.0)),
+                _buildTagsPanelDivider(),
+              ],
+            )),
         _buildPeersViews()
       ],
     );
@@ -128,6 +173,7 @@ class _AddressBookState extends State<AddressBook> {
                   children: [
                     _buildAbDropdown(),
                     _buildTagHeader().marginOnly(left: 8.0, right: 0),
+                    _buildTagFilter(),
                     Container(
                       width: double.infinity,
                       child: _buildTags(),
@@ -315,6 +361,63 @@ class _AddressBookState extends State<AddressBook> {
     );
   }
 
+  Widget _buildTagsPanelDivider() {
+    return Listener(
+      onPointerUp: (_) => bind.setLocalFlutterOption(
+          k: kOptionAbTagsPanelWidth, v: tagsPanelWidth.value.toString()),
+      child: DraggableDivider(
+        axis: Axis.vertical,
+        thickness: 3.0,
+        padding: const EdgeInsets.symmetric(horizontal: 4.0),
+        onPointerMove: (dx) {
+          tagsPanelWidth.value = (tagsPanelWidth.value + dx)
+              .clamp(kAbTagsPanelMinWidth, kAbTagsPanelMaxWidth)
+              .toDouble();
+        },
+      ),
+    );
+  }
+
+  Widget _buildTagFilter() {
+    return Obx(() => Container(
+          height: 28,
+          margin: const EdgeInsets.fromLTRB(8.0, 6.0, 8.0, 0),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.background,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Row(children: [
+            Icon(Icons.search_rounded,
+                    size: 16, color: Theme.of(context).hintColor)
+                .marginSymmetric(horizontal: 4),
+            Expanded(
+              child: TextField(
+                controller: tagFilterController,
+                onChanged: (v) => tagFilterText.value = v,
+                style: const TextStyle(fontSize: 13),
+                decoration: InputDecoration(
+                  hintText: translate('Search'),
+                  hintStyle: TextStyle(
+                      fontSize: 13, color: Theme.of(context).hintColor),
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                ),
+              ),
+            ),
+            if (tagFilterText.value.isNotEmpty)
+              InkWell(
+                onTap: () {
+                  tagFilterController.clear();
+                  tagFilterText.value = '';
+                },
+                child: Icon(Icons.close,
+                    size: 16, color: Theme.of(context).hintColor),
+              ).marginOnly(right: 4),
+          ]),
+        ));
+  }
+
   Widget _buildTags() {
     return Obx(() {
       List tags;
@@ -325,6 +428,14 @@ class _AddressBookState extends State<AddressBook> {
         tags = gFFI.abModel.currentAbTags.toList();
       }
       tags = [kUntagged, ...tags].toList();
+      final filter = normalizeForSearch(tagFilterText.value.trim());
+      if (filter.isNotEmpty) {
+        tags = tags
+            .where((t) => normalizeForSearch(
+                    t == kUntagged ? translate(kUntagged) : t.toString())
+                .contains(filter))
+            .toList();
+      }
       final editPermission = gFFI.abModel.current.canWrite();
       tagBuilder(String e) {
         return AddressBookTag(

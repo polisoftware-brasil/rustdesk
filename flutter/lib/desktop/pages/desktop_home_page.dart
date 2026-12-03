@@ -53,6 +53,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   final RxBool _editHover = false.obs;
   final RxBool _block = false.obs;
 
+  // Atualização do PoliDesk via releases do GitHub (ver src/polidesk.rs).
+  final RxString _polideskUpdateVersion = ''.obs;
+  final RxString _polideskUpdateStatus = ''.obs;
+  final RxString _polideskUpdateError = ''.obs;
+
   final GlobalKey _childKey = GlobalKey();
 
   @override
@@ -89,6 +94,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         alignment: Alignment.center,
         child: loadLogo(),
       ),
+      buildPolideskVersion(context),
       buildTip(context),
       if (!isOutgoingOnly) buildIDBoard(context),
       if (!isOutgoingOnly) buildPasswordBoard(context),
@@ -175,6 +181,59 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           ],
         ),
       ),
+    );
+  }
+
+  Widget buildPolideskVersion(BuildContext context) {
+    final version = bind.mainGetCommonSync(key: 'polidesk-version');
+    return Column(
+      children: [
+        Opacity(
+          opacity: 0.5,
+          child: Text('v$version', style: const TextStyle(fontSize: 11)),
+        ),
+        Obx(() {
+          final newVer = _polideskUpdateVersion.value;
+          if (newVer.isEmpty) return const Offstage();
+          final status = _polideskUpdateStatus.value;
+          if (status == 'downloading' || status == 'launched') {
+            return Column(children: [
+              const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  .marginOnly(top: 8),
+              Text(
+                      status == 'downloading'
+                          ? 'Baixando atualização...'
+                          : 'Instalando atualização...',
+                      style: const TextStyle(fontSize: 11))
+                  .marginOnly(top: 4),
+            ]);
+          }
+          return Column(children: [
+            ElevatedButton.icon(
+              icon: const Icon(Icons.system_update_alt, size: 16),
+              label: Text('Atualizar para v$newVer',
+                  style: const TextStyle(fontSize: 12)),
+              onPressed: () {
+                _polideskUpdateError.value = '';
+                if (isWindows && bind.mainIsInstalled()) {
+                  bind.mainSetCommon(key: 'polidesk-update-me', value: '');
+                } else {
+                  launchUrl(Uri.parse('https://rdweb.polisoftware.com.br'));
+                }
+              },
+            ).marginOnly(top: 6),
+            if (status == 'error')
+              Text(
+                'Falha na atualização: ${_polideskUpdateError.value}',
+                style: const TextStyle(fontSize: 10, color: Colors.red),
+                textAlign: TextAlign.center,
+              ).marginSymmetric(horizontal: 8, vertical: 4),
+          ]);
+        }),
+      ],
     );
   }
 
@@ -751,6 +810,23 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     Get.put<RxBool>(svcStopped, tag: 'stop-service');
     rustDeskWinManager.registerActiveWindowListener(onActiveWindowChanged);
 
+    platformFFI.registerEventHandler(
+        'polidesk_update_available', 'polidesk_update_available',
+        (Map<String, dynamic> evt) async {
+      if (evt['version'] is String) {
+        _polideskUpdateVersion.value = evt['version'];
+      }
+    });
+    platformFFI.registerEventHandler(
+        'polidesk_update_status', 'polidesk_update_status',
+        (Map<String, dynamic> evt) async {
+      _polideskUpdateStatus.value = (evt['status'] as String?) ?? '';
+      _polideskUpdateError.value = (evt['msg'] as String?) ?? '';
+    });
+    Timer(const Duration(seconds: 2), () {
+      bind.mainSetCommon(key: 'polidesk-check-update', value: '');
+    });
+
     screenToMap(window_size.Screen screen) => {
           'frame': {
             'l': screen.frame.left,
@@ -872,6 +948,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   @override
   void dispose() {
+    platformFFI.unregisterEventHandler(
+        'polidesk_update_available', 'polidesk_update_available');
+    platformFFI.unregisterEventHandler(
+        'polidesk_update_status', 'polidesk_update_status');
     _uniLinksSubscription?.cancel();
     Get.delete<RxBool>(tag: 'stop-service');
     _updateTimer?.cancel();

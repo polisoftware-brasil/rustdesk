@@ -2763,7 +2763,9 @@ pub fn main_get_printer_names() -> SyncReturn<String> {
 }
 
 pub fn main_get_common(key: String) -> String {
-    if key == "is-printer-installed" {
+    if key == "polidesk-version" {
+        return crate::polidesk::POLIDESK_VERSION.to_owned();
+    } else if key == "is-printer-installed" {
         #[cfg(target_os = "windows")]
         {
             return match remote_printer::is_rd_printer_installed(&get_app_name()) {
@@ -2872,6 +2874,13 @@ fn verified_update_artifact_for_release_page_url(
 }
 
 pub fn main_set_common(_key: String, _value: String) {
+    if _key == "polidesk-check-update" {
+        crate::polidesk::check_update();
+        return;
+    } else if _key == "polidesk-update-me" {
+        crate::polidesk::update_me();
+        return;
+    }
     #[cfg(target_os = "windows")]
     if _key == "install-printer" && crate::platform::is_win_10_or_greater() {
         std::thread::spawn(move || {

@@ -63,6 +63,14 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Versao PoliDesk (de src/polidesk.rs)
+        shell: bash
+        run: |
+          PDVER=$(sed -n 's/.*POLIDESK_VERSION: &str = "\([0-9.]*\)".*/\1/p' src/polidesk.rs)
+          [ -n "$PDVER" ] || { echo "POLIDESK_VERSION nao encontrada em src/polidesk.rs"; exit 1; }
+          echo "PDVER=$PDVER" >> $GITHUB_ENV
+          echo "Versao PoliDesk: $PDVER"
+
       - name: Customizacao Polisoftware (PoliDesk)
         shell: bash
         run: |
@@ -92,6 +100,7 @@ jobs:
                   m.insert("api-server".to_owned(), "https://rdapi.polisoftware.com.br".to_owned());
                   m.insert("key".to_owned(), "Jei07Jdm8oKzo+DPjwSTOJILXog3ruUPxb78IquCanU=".to_owned());
                   m.insert("allow-remote-config-modification".to_owned(), "Y".to_owned());
+                  m.insert("allow-auto-update".to_owned(), "N".to_owned());
               }'''
           s = s.replace(anchor2, anchor2 + fixed, 1)
           open(p, 'w', encoding='utf-8').write(s)
@@ -103,6 +112,12 @@ jobs:
           grep -q 'rdapi.polisoftware.com.br' src/common.rs
           grep -q 'OVERWRITE_SETTINGS' src/common.rs
           grep -q 'custom-rendezvous-server".to_owned(), "rd.polisoftware.com.br' src/common.rs
+          # allow-auto-update=N: o updater em background do servico aponta para o
+          # RustDesk oficial e instalaria ele por cima do PoliDesk; o update proprio
+          # e feito por src/polidesk.rs (releases do fork no GitHub).
+          grep -q 'allow-auto-update".to_owned(), "N"' src/common.rs
+          grep -q 'pub mod polidesk' src/lib.rs
+          grep -q 'POLIDESK_VERSION' src/polidesk.rs
           echo "Customizacao aplicada com sucesso."
 
       - name: Restore bridge files
@@ -251,20 +266,20 @@ jobs:
           python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/PoliDesk.exe
           popd
           mkdir -p ./SignOutput
-          mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/polidesk-${{ env.VERSION }}-x86_64.exe
-          sha256sum ./SignOutput/polidesk-${{ env.VERSION }}-x86_64.exe
+          mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/polidesk-${{ env.PDVER }}-x86_64.exe
+          sha256sum ./SignOutput/polidesk-${{ env.PDVER }}-x86_64.exe
 
       - name: Upload PoliDesk exe
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: polidesk-${{ env.VERSION }}-x86_64
-          path: ./SignOutput/polidesk-${{ env.VERSION }}-x86_64.exe
+          name: polidesk-${{ env.PDVER }}-x86_64
+          path: ./SignOutput/polidesk-${{ env.PDVER }}-x86_64.exe
           if-no-files-found: error
 
       - name: Publish Release
         uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
         with:
           prerelease: false
-          tag_name: polidesk-${{ env.VERSION }}
+          tag_name: polidesk-${{ env.PDVER }}
           files: |
             ./SignOutput/polidesk-*.exe
