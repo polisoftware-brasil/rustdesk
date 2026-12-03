@@ -27,7 +27,10 @@ final hideAbTagsPanel = false.obs;
 
 const double kAbTagsPanelDefaultWidth = 200.0;
 const double kAbTagsPanelMinWidth = 140.0;
-const double kAbTagsPanelMaxWidth = 420.0;
+
+// O painel de tags pode ser arrastado até a metade da janela.
+double tagsPanelMaxWidth(BuildContext context) =>
+    max(kAbTagsPanelMinWidth, MediaQuery.of(context).size.width / 2);
 
 // Remove acentos e baixa a caixa para busca accent/case-insensitive de tags.
 String normalizeForSearch(String s) {
@@ -64,8 +67,7 @@ class _AddressBookState extends State<AddressBook> {
     final w =
         double.tryParse(bind.getLocalFlutterOption(k: kOptionAbTagsPanelWidth));
     if (w != null) {
-      tagsPanelWidth.value =
-          w.clamp(kAbTagsPanelMinWidth, kAbTagsPanelMaxWidth).toDouble();
+      tagsPanelWidth.value = max(w, kAbTagsPanelMinWidth);
     }
   }
 
@@ -124,7 +126,7 @@ class _AddressBookState extends State<AddressBook> {
                       border: Border.all(
                           color: Theme.of(context).colorScheme.background)),
                   child: Container(
-                    width: tagsPanelWidth.value,
+                    width: min(tagsPanelWidth.value, tagsPanelMaxWidth(context)),
                     height: double.infinity,
                     child: Column(
                       children: [
@@ -135,10 +137,12 @@ class _AddressBookState extends State<AddressBook> {
                             top: gFFI.abModel.legacyMode.value ? 8.0 : 0),
                         _buildTagFilter(),
                         Expanded(
-                          child: Container(
-                            width: double.infinity,
-                            height: double.infinity,
-                            child: _buildTags(),
+                          child: ClipRect(
+                            child: Container(
+                              width: double.infinity,
+                              height: double.infinity,
+                              child: _buildTags(),
+                            ),
                           ),
                         ),
                         _buildAbPermission(),
@@ -174,9 +178,11 @@ class _AddressBookState extends State<AddressBook> {
                     _buildAbDropdown(),
                     _buildTagHeader().marginOnly(left: 8.0, right: 0),
                     _buildTagFilter(),
-                    Container(
-                      width: double.infinity,
-                      child: _buildTags(),
+                    ClipRect(
+                      child: Container(
+                        width: double.infinity,
+                        child: _buildTags(),
+                      ),
                     ),
                   ],
                 ),
@@ -371,7 +377,7 @@ class _AddressBookState extends State<AddressBook> {
         padding: const EdgeInsets.symmetric(horizontal: 4.0),
         onPointerMove: (dx) {
           tagsPanelWidth.value = (tagsPanelWidth.value + dx)
-              .clamp(kAbTagsPanelMinWidth, kAbTagsPanelMaxWidth)
+              .clamp(kAbTagsPanelMinWidth, tagsPanelMaxWidth(context))
               .toDouble();
         },
       ),
