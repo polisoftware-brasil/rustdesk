@@ -2067,6 +2067,9 @@ void editAbTagDialog(
 
   final tags = List.of(gFFI.abModel.currentAbTags);
   var selectedTag = currentTags.obs;
+  // PoliDesk: busca de tags no diálogo (mesmo mecanismo do painel do address book)
+  final tagFilterText = ''.obs;
+  final tagFilterController = TextEditingController();
 
   gFFI.dialogManager.show((setState, close, context) {
     submit() async {
@@ -2077,28 +2080,83 @@ void editAbTagDialog(
       close();
     }
 
+    final listHeight =
+        (MediaQuery.of(context).size.height * 0.5).clamp(200.0, 360.0).toDouble();
     return CustomAlertDialog(
       title: Text(translate("Edit Tag")),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 8.0),
-            child: Wrap(
-              children: tags
-                  .map((e) => AddressBookTag(
-                      name: e,
-                      tags: selectedTag,
+          Obx(() => Container(
+                height: 28,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.background,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Row(children: [
+                  Icon(Icons.search_rounded,
+                          size: 16, color: Theme.of(context).hintColor)
+                      .marginSymmetric(horizontal: 4),
+                  Expanded(
+                    child: TextField(
+                      controller: tagFilterController,
+                      onChanged: (v) => tagFilterText.value = v,
+                      style: const TextStyle(fontSize: 13),
+                      decoration: InputDecoration(
+                        hintText: translate('Search'),
+                        hintStyle: TextStyle(
+                            fontSize: 13, color: Theme.of(context).hintColor),
+                        border: InputBorder.none,
+                        isDense: true,
+                        contentPadding:
+                            const EdgeInsets.symmetric(vertical: 6),
+                      ),
+                    ),
+                  ),
+                  if (tagFilterText.value.isNotEmpty)
+                    InkWell(
                       onTap: () {
-                        if (selectedTag.contains(e)) {
-                          selectedTag.remove(e);
-                        } else {
-                          selectedTag.add(e);
-                        }
+                        tagFilterController.clear();
+                        tagFilterText.value = '';
                       },
-                      showActionMenu: false))
-                  .toList(growable: false),
-            ),
+                      child: Icon(Icons.close,
+                          size: 16, color: Theme.of(context).hintColor),
+                    ).marginOnly(right: 4),
+                ]),
+              )),
+          Container(
+            height: listHeight,
+            padding: const EdgeInsets.symmetric(vertical: 8.0),
+            child: Obx(() {
+              final filter = normalizeForSearch(tagFilterText.value.trim());
+              final shown = filter.isEmpty
+                  ? tags
+                  : tags
+                      .where((e) =>
+                          normalizeForSearch(e.toString()).contains(filter))
+                      .toList(growable: false);
+              return ListView.builder(
+                padding: EdgeInsets.zero,
+                itemCount: shown.length,
+                itemBuilder: (BuildContext context, int index) {
+                  final e = shown[index];
+                  return Align(
+                    alignment: Alignment.centerLeft,
+                    child: AddressBookTag(
+                        name: e,
+                        tags: selectedTag,
+                        onTap: () {
+                          if (selectedTag.contains(e)) {
+                            selectedTag.remove(e);
+                          } else {
+                            selectedTag.add(e);
+                          }
+                        },
+                        showActionMenu: false),
+                  );
+                },
+              );
+            }),
           ),
           // NOT use Offstage to wrap LinearProgressIndicator
           if (isInProgress) const LinearProgressIndicator(),
