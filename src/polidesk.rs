@@ -7,7 +7,7 @@ use hbb_common::{bail, log, ResultType};
 use serde_derive::Deserialize;
 use std::sync::Mutex;
 
-pub const POLIDESK_VERSION: &str = "1.5.3.4";
+pub const POLIDESK_VERSION: &str = "1.5.3.5";
 
 const RELEASES_LATEST_URL: &str =
     "https://api.github.com/repos/polisoftware-brasil/rustdesk/releases/latest";

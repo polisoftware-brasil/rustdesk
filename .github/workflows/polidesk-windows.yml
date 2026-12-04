@@ -6,6 +6,13 @@ name: Build PoliDesk (Windows x64)
 
 on:
   workflow_dispatch:
+  # Bump de POLIDESK_VERSION ja dispara o build sozinho (dispensa gh workflow run,
+  # que quebra quando o GitHub desliga silenciosamente os workflows do fork).
+  push:
+    branches:
+      - polisoftware
+    paths:
+      - src/polidesk.rs
 
 permissions:
   contents: write
