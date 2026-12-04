@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/shared_state.dart';
 import 'package:flutter_hbb/common/widgets/setting_widgets.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:window_size/window_size.dart' as window_size;
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/peer_model.dart';
 import 'package:flutter_hbb/models/peer_tab_model.dart';
@@ -2062,7 +2063,7 @@ void deleteConfirmDialog(Function onSubmit, String title) async {
 }
 
 void editAbTagDialog(
-    List<dynamic> currentTags, Function(List<dynamic>) onSubmit) {
+    List<dynamic> currentTags, Function(List<dynamic>) onSubmit) async {
   var isInProgress = false;
 
   final tags = List.of(gFFI.abModel.currentAbTags);
@@ -2070,6 +2071,17 @@ void editAbTagDialog(
   // PoliDesk: busca de tags no diálogo (mesmo mecanismo do painel do address book)
   final tagFilterText = ''.obs;
   final tagFilterController = TextEditingController();
+
+  // PoliDesk: largura do diálogo = metade do monitor em uso (fallback: metade da janela)
+  double? halfScreenWidth;
+  if (isDesktop) {
+    try {
+      final screen = await window_size.getCurrentScreen();
+      if (screen != null && screen.frame.width > 0) {
+        halfScreenWidth = screen.frame.width / screen.scaleFactor / 2;
+      }
+    } catch (_) {}
+  }
 
   gFFI.dialogManager.show((setState, close, context) {
     submit() async {
@@ -2082,7 +2094,15 @@ void editAbTagDialog(
 
     final listHeight =
         (MediaQuery.of(context).size.height * 0.5).clamp(200.0, 360.0).toDouble();
+    final winWidth = MediaQuery.of(context).size.width;
+    double dlgWidth = halfScreenWidth ?? winWidth / 2;
+    // não deixar o diálogo maior que a janela, nem estreito demais
+    if (dlgWidth > winWidth - 80) dlgWidth = winWidth - 80;
+    if (dlgWidth < 280) dlgWidth = 280;
     return CustomAlertDialog(
+      contentBoxConstraints: isDesktop
+          ? BoxConstraints(minWidth: dlgWidth, maxWidth: dlgWidth)
+          : const BoxConstraints(maxWidth: 500),
       title: Text(translate("Edit Tag")),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
