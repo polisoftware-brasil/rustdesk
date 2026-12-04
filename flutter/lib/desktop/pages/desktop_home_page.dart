@@ -99,6 +99,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       buildTip(context),
       if (!isOutgoingOnly) buildIDBoard(context),
       if (!isOutgoingOnly) buildPasswordBoard(context),
+      if (!isOutgoingOnly) buildCopyAccess(context),
       FutureBuilder<Widget>(
         future: Future.value(
             Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),
@@ -442,6 +443,28 @@ class _DesktopHomePageState extends State<DesktopHomePage>
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  // PoliDesk: copia ID + senha prontos para o usuário colar no chat do suporte.
+  Widget buildCopyAccess(BuildContext context) {
+    return Container(
+      margin: EdgeInsets.only(left: 20.0, right: 16, bottom: 13),
+      child: SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          icon: Icon(Icons.copy, size: 16),
+          label: Text('Copiar Acesso'),
+          onPressed: () {
+            final model = gFFI.serverModel;
+            final text = 'Acesso PoliDesk:\n'
+                'ID: ${model.serverId.text.trim()}\n'
+                'senha: ${model.serverPasswd.text.trim()}';
+            Clipboard.setData(ClipboardData(text: text));
+            showToast(translate('Copied'));
+          },
+        ),
       ),
     );
   }
