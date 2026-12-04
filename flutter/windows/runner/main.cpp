@@ -184,6 +184,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
   window.SetQuitOnClose(true);
 
+  // PoliDesk: se esta instancia estiver elevada (ex.: relancada pelo --update com
+  // UAC), o UIPI descarta o WM_COPYDATA vindo do processo de integridade media que
+  // o navegador abre para polidesk:// e o link "nao faz nada". Liberar WM_COPYDATA
+  // explicitamente para esta janela.
+  ::ChangeWindowMessageFilterEx(window.GetHandle(), WM_COPYDATA, MSGFLT_ALLOW, nullptr);
+
   ::MSG msg;
   while (::GetMessage(&msg, nullptr, 0, 0))
   {

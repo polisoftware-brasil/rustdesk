@@ -49,18 +49,21 @@ use winapi::{
             OpenProcessToken, ProcessIdToSessionId, PROCESS_INFORMATION, STARTUPINFOW,
         },
         securitybaseapi::{
-            AllocateAndInitializeSid, DuplicateToken, EqualSid, FreeSid, GetTokenInformation,
+            AllocateAndInitializeSid, DuplicateToken, DuplicateTokenEx, EqualSid, FreeSid,
+            GetTokenInformation,
         },
         shellapi::ShellExecuteW,
         sysinfoapi::{GetNativeSystemInfo, SYSTEM_INFO},
         winbase::*,
         wingdi::*,
         winnt::{
-            SecurityImpersonation, TokenElevation, TokenGroups, TokenImpersonation, TokenType,
-            DOMAIN_ALIAS_RID_ADMINS, ES_AWAYMODE_REQUIRED, ES_CONTINUOUS, ES_DISPLAY_REQUIRED,
-            ES_SYSTEM_REQUIRED, HANDLE, PROCESS_ALL_ACCESS, PROCESS_QUERY_LIMITED_INFORMATION,
-            PSID, SECURITY_BUILTIN_DOMAIN_RID, SECURITY_NT_AUTHORITY, SID_IDENTIFIER_AUTHORITY,
-            TOKEN_ELEVATION, TOKEN_GROUPS, TOKEN_QUERY, TOKEN_TYPE,
+            SecurityImpersonation, TokenElevation, TokenGroups, TokenImpersonation, TokenPrimary,
+            TokenType, DOMAIN_ALIAS_RID_ADMINS, ES_AWAYMODE_REQUIRED, ES_CONTINUOUS,
+            ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED, HANDLE, PROCESS_ALL_ACCESS,
+            PROCESS_QUERY_LIMITED_INFORMATION, PSID, SECURITY_BUILTIN_DOMAIN_RID,
+            SECURITY_NT_AUTHORITY, SID_IDENTIFIER_AUTHORITY, TOKEN_ADJUST_DEFAULT,
+            TOKEN_ADJUST_SESSIONID, TOKEN_ASSIGN_PRIMARY, TOKEN_DUPLICATE, TOKEN_ELEVATION,
+            TOKEN_GROUPS, TOKEN_QUERY, TOKEN_TYPE,
         },
         winreg::HKEY_CURRENT_USER,
         winspool::{
@@ -864,6 +867,97 @@ pub fn run_exe_direct(
         Ok(child) => Ok(Some(child)),
         Err(e) => bail!("Failed to start process: {}", e),
     }
+}
+
+// PoliDesk: relançar a UI SEM elevação após `--update`/instalação elevada (UAC).
+// Um processo elevado que dá spawn direto deixa janela principal e tray em alta
+// integridade, e aí o UIPI descarta o WM_COPYDATA dos links polidesk:// (o browser
+// lança o novo processo em integridade média) — o link "não faz nada". Usa o token
+// do shell (explorer) para voltar ao nível do usuário; sem elevação ou em falha,
+// cai no spawn direto (comportamento original).
+pub fn run_exe_de_elevated(
+    exe: &str,
+    arg: Vec<&str>,
+) -> ResultType<Option<std::process::Child>> {
+    if is_elevated(None).unwrap_or(false) {
+        match run_exe_with_shell_token(exe, &arg) {
+            Ok(()) => return Ok(None),
+            Err(e) => log::warn!(
+                "de-elevated launch of {:?} failed ({}), falling back to direct spawn",
+                exe,
+                e
+            ),
+        }
+    }
+    run_exe_direct(exe, arg, false)
+}
+
+fn run_exe_with_shell_token(exe: &str, arg: &[&str]) -> ResultType<()> {
+    let cmd = if arg.is_empty() {
+        format!("\"{}\"", exe)
+    } else {
+        format!("\"{}\" {}", exe, arg.join(" "))
+    };
+    unsafe {
+        let shell_wnd = GetShellWindow();
+        if shell_wnd.is_null() {
+            bail!("no shell window");
+        }
+        let mut pid: DWORD = 0;
+        GetWindowThreadProcessId(shell_wnd, &mut pid);
+        if pid == 0 {
+            bail!("no shell process");
+        }
+        let hproc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if hproc.is_null() {
+            bail!("OpenProcess(shell) failed: {}", GetLastError());
+        }
+        let mut htoken: HANDLE = NULL;
+        let ok = OpenProcessToken(hproc, TOKEN_DUPLICATE, &mut htoken);
+        CloseHandle(hproc);
+        if ok == FALSE {
+            bail!("OpenProcessToken(shell) failed: {}", GetLastError());
+        }
+        let mut hdup: HANDLE = NULL;
+        let ok = DuplicateTokenEx(
+            htoken,
+            TOKEN_QUERY
+                | TOKEN_DUPLICATE
+                | TOKEN_ASSIGN_PRIMARY
+                | TOKEN_ADJUST_DEFAULT
+                | TOKEN_ADJUST_SESSIONID,
+            std::ptr::null_mut(),
+            SecurityImpersonation,
+            TokenPrimary,
+            &mut hdup,
+        );
+        CloseHandle(htoken);
+        if ok == FALSE {
+            bail!("DuplicateTokenEx(shell) failed: {}", GetLastError());
+        }
+        let mut cmd_w = wide_string(&cmd);
+        let mut si: STARTUPINFOW = std::mem::zeroed();
+        si.cb = std::mem::size_of::<STARTUPINFOW>() as _;
+        let mut pi: PROCESS_INFORMATION = std::mem::zeroed();
+        let ok = CreateProcessWithTokenW(
+            hdup,
+            0,
+            std::ptr::null(),
+            cmd_w.as_mut_ptr(),
+            CREATE_NO_WINDOW,
+            std::ptr::null_mut(),
+            std::ptr::null(),
+            &mut si,
+            &mut pi,
+        );
+        CloseHandle(hdup);
+        if ok == FALSE {
+            bail!("CreateProcessWithTokenW failed: {}", GetLastError());
+        }
+        CloseHandle(pi.hProcess);
+        CloseHandle(pi.hThread);
+    }
+    Ok(())
 }
 
 pub fn run_exe_in_cur_session(
@@ -3696,7 +3790,7 @@ taskkill /F /IM {app_name}.exe{filter}
                             allow_err!(run_exe_in_session(&exe, vec!["--tray"], s, true));
                         } else if !spawned_non_root_tray {
                             // Only spawn once for non-root since run_exe_direct doesn't take session parameter
-                            allow_err!(run_exe_direct(&exe, vec!["--tray"], false));
+                            allow_err!(run_exe_de_elevated(&exe, vec!["--tray"]));
                             spawned_non_root_tray = true;
                         }
                     }
@@ -3716,7 +3810,7 @@ taskkill /F /IM {app_name}.exe{filter}
                             allow_err!(run_exe_in_session(&exe, vec![], s, true));
                         } else if !spawned_non_root_main {
                             // Only spawn once for non-root since run_exe_direct doesn't take session parameter
-                            allow_err!(run_exe_direct(&exe, vec![], false));
+                            allow_err!(run_exe_de_elevated(&exe, vec![]));
                             spawned_non_root_main = true;
                         }
                     }
@@ -4109,13 +4203,13 @@ fn run_after_run_cmds(silent: bool) {
     let (_, _, _, exe) = get_install_info();
     if !silent {
         log::debug!("Spawn new window");
-        allow_err!(std::process::Command::new("cmd")
-            .args(&["/c", "timeout", "/t", "2", "&", &format!("{exe}")])
-            .creation_flags(winapi::um::winbase::CREATE_NO_WINDOW)
-            .spawn());
+        allow_err!(run_exe_de_elevated(
+            "cmd",
+            vec!["/c", "timeout", "/t", "2", "&", &format!("\"{exe}\"")]
+        ));
     }
     if Config::get_option("stop-service") != "Y" {
-        allow_err!(std::process::Command::new(&exe).arg("--tray").spawn());
+        allow_err!(run_exe_de_elevated(&exe, vec!["--tray"]));
     }
     std::thread::sleep(std::time::Duration::from_millis(300));
 }
