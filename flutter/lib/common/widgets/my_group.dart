@@ -4,10 +4,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common/hbbs/hbbs.dart';
 import 'package:flutter_hbb/common/widgets/login.dart';
 import 'package:flutter_hbb/common/widgets/peers_view.dart';
+import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
 import 'package:get/get.dart';
 
 import '../../common.dart';
+import '../../desktop/widgets/dragable_divider.dart';
+
+// PoliDesk: largura ajustável do painel de usuários (splitter), como no
+// painel de tags do livro de endereços.
+const double kGroupUsersPanelDefaultWidth = 150.0;
+const double kGroupUsersPanelMinWidth = 120.0;
+
+double usersPanelMaxWidth(BuildContext context) =>
+    max(kGroupUsersPanelMinWidth, MediaQuery.of(context).size.width / 2);
 
 class MyGroup extends StatefulWidget {
   final EdgeInsets? menuPadding;
@@ -26,6 +37,17 @@ class _MyGroupState extends State<MyGroup> {
   RxString get searchAccessibleItemNameText =>
       gFFI.groupModel.searchAccessibleItemNameText;
   static TextEditingController searchUserController = TextEditingController();
+  final usersPanelWidth = kGroupUsersPanelDefaultWidth.obs;
+
+  @override
+  void initState() {
+    super.initState();
+    final w = double.tryParse(
+        bind.getLocalFlutterOption(k: kOptionGroupUsersPanelWidth));
+    if (w != null) {
+      usersPanelWidth.value = max(w, kGroupUsersPanelMinWidth);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -71,28 +93,34 @@ class _MyGroupState extends State<MyGroup> {
   Widget _buildLandscape() {
     return Row(
       children: [
-        Container(
-          decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border:
-                  Border.all(color: Theme.of(context).colorScheme.background)),
-          child: Container(
-            width: 150,
-            height: double.infinity,
-            child: Column(
-              children: [
-                _buildLeftHeader(),
-                Expanded(
-                  child: Container(
-                    width: double.infinity,
-                    height: double.infinity,
-                    child: _buildLeftList(),
-                  ),
-                )
-              ],
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                      color: Theme.of(context).colorScheme.background)),
+              child: Container(
+                width: min(usersPanelWidth.value, usersPanelMaxWidth(context)),
+                height: double.infinity,
+                child: Column(
+                  children: [
+                    _buildLeftHeader(),
+                    Expanded(
+                      child: Container(
+                        width: double.infinity,
+                        height: double.infinity,
+                        child: _buildLeftList(),
+                      ),
+                    )
+                  ],
+                ),
+              ),
             ),
-          ),
-        ).marginOnly(right: 12.0),
+            _buildUsersPanelDivider(),
+          ],
+        ),
         Expanded(
           child: Align(
               alignment: Alignment.topLeft,
@@ -101,6 +129,23 @@ class _MyGroupState extends State<MyGroup> {
               )),
         )
       ],
+    );
+  }
+
+  Widget _buildUsersPanelDivider() {
+    return Listener(
+      onPointerUp: (_) => bind.setLocalFlutterOption(
+          k: kOptionGroupUsersPanelWidth, v: usersPanelWidth.value.toString()),
+      child: DraggableDivider(
+        axis: Axis.vertical,
+        thickness: 3.0,
+        padding: const EdgeInsets.symmetric(horizontal: 4.0),
+        onPointerMove: (dx) {
+          usersPanelWidth.value = (usersPanelWidth.value + dx)
+              .clamp(kGroupUsersPanelMinWidth, usersPanelMaxWidth(context))
+              .toDouble();
+        },
+      ),
     );
   }
 
