@@ -108,6 +108,12 @@ jobs:
                   m.insert("key".to_owned(), "Jei07Jdm8oKzo+DPjwSTOJILXog3ruUPxb78IquCanU=".to_owned());
                   m.insert("allow-remote-config-modification".to_owned(), "Y".to_owned());
                   m.insert("allow-auto-update".to_owned(), "N".to_owned());
+              }
+              {
+                  // hide-powered-by-me: esconde o link "Desenvolvido por RustDesk"
+                  // na home (a atribuicao ao projeto original fica na tela Sobre)
+                  let mut m = config::BUILTIN_SETTINGS.write().unwrap();
+                  m.insert("hide-powered-by-me".to_owned(), "Y".to_owned());
               }'''
           s = s.replace(anchor2, anchor2 + fixed, 1)
           open(p, 'w', encoding='utf-8').write(s)
@@ -123,6 +129,7 @@ jobs:
           # RustDesk oficial e instalaria ele por cima do PoliDesk; o update proprio
           # e feito por src/polidesk.rs (releases do fork no GitHub).
           grep -q 'allow-auto-update".to_owned(), "N"' src/common.rs
+          grep -q 'hide-powered-by-me".to_owned(), "Y"' src/common.rs
           grep -q 'pub mod polidesk' src/lib.rs
           grep -q 'POLIDESK_VERSION' src/polidesk.rs
           echo "Customizacao aplicada com sucesso."
