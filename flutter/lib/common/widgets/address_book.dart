@@ -80,9 +80,21 @@ class _AddressBookState extends State<AddressBook> {
   @override
   Widget build(BuildContext context) => Obx(() {
         if (!gFFI.userModel.isLogin) {
+          // PoliDesk: no desktop o login fica no painel de conta da home.
           return Center(
-              child: ElevatedButton(
-                  onPressed: loginDialog, child: Text(translate("Login"))));
+              child: isDesktop
+                  ? Text(
+                      'Faça login no painel acima para usar o livro de endereços',
+                      style: TextStyle(
+                          color: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
+                              ?.color
+                              ?.withOpacity(0.6)),
+                    )
+                  : ElevatedButton(
+                      onPressed: loginDialog,
+                      child: Text(translate("Login"))));
         } else if (gFFI.userModel.networkError.isNotEmpty) {
           return netWorkErrorWidget();
         } else {

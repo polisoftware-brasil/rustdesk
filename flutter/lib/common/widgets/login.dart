@@ -1129,3 +1129,276 @@ void logOutConfirmDialog() {
     );
   });
 }
+
+// PoliDesk: painel de login/conta exibido na home desktop ao lado do box
+// "Controle um Computador Remoto". Deslogado: usuário/senha/Login com o mesmo
+// fluxo do loginDialog (inclusive 2FA/verificação por e-mail); logado: card da
+// conta + botão Sair, como na aba Conta das configurações.
+class LoginAccountPanel extends StatefulWidget {
+  const LoginAccountPanel({Key? key}) : super(key: key);
+
+  @override
+  State<LoginAccountPanel> createState() => _LoginAccountPanelState();
+}
+
+class _LoginAccountPanelState extends State<LoginAccountPanel> {
+  final _username =
+      TextEditingController(text: UserModel.getLocalUserInfo()?['name'] ?? '');
+  final _password = TextEditingController();
+  final _passwordFocus = FocusNode();
+  String? _usernameMsg;
+  String? _passwordMsg;
+  bool _isInProgress = false;
+  bool _showPassword = false;
+
+  @override
+  void dispose() {
+    _username.dispose();
+    _password.dispose();
+    _passwordFocus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _onLogin() async {
+    if (_isInProgress) {
+      return;
+    }
+    if (_username.text.isEmpty) {
+      setState(() => _usernameMsg = translate('Username missed'));
+      return;
+    }
+    if (_password.text.isEmpty) {
+      setState(() => _passwordMsg = translate('Password missed'));
+      return;
+    }
+    setState(() {
+      _usernameMsg = null;
+      _passwordMsg = null;
+      _isInProgress = true;
+    });
+    try {
+      final resp = await gFFI.userModel.login(LoginRequest(
+          username: _username.text,
+          password: _password.text,
+          id: await bind.mainGetMyId(),
+          uuid: await bind.mainGetUuid(),
+          autoLogin: true,
+          type: HttpType.kAuthReqTypeAccount));
+      await _handleLoginResponse(resp);
+    } on RequestException catch (err) {
+      _passwordMsg = translate(err.cause);
+    } catch (err) {
+      _passwordMsg = "Unknown Error: $err";
+    }
+    if (mounted) {
+      setState(() => _isInProgress = false);
+    }
+  }
+
+  // Mesma sequência do handleLoginResponse do loginDialog, que é uma closure
+  // local do diálogo e não pode ser reaproveitada aqui.
+  Future<void> _handleLoginResponse(LoginResponse resp) async {
+    switch (resp.type) {
+      case HttpType.kAuthResTypeToken:
+        if (resp.access_token != null) {
+          await bind.mainSetLocalOption(
+              key: 'access_token', value: resp.access_token!);
+          await bind.mainSetLocalOption(
+              key: 'user_info', value: jsonEncode(resp.user ?? {}));
+          _password.clear();
+          await UserModel.updateOtherModels();
+          return;
+        }
+        _passwordMsg = "Failed, bad response from server";
+        break;
+      case HttpType.kAuthResTypeEmailCheck:
+        bool? isEmailVerification;
+        if (resp.tfa_type == null ||
+            resp.tfa_type == HttpType.kAuthResTypeEmailCheck) {
+          isEmailVerification = true;
+        } else if (resp.tfa_type == HttpType.kAuthResTypeTfaCheck) {
+          isEmailVerification = false;
+        } else {
+          _passwordMsg = "Failed, bad tfa type from server";
+        }
+        if (isEmailVerification != null) {
+          if (mounted) {
+            setState(() => _isInProgress = false);
+          }
+          final res = await verificationCodeDialog(
+              resp.user, resp.secret, isEmailVerification);
+          if (res == true) {
+            _password.clear();
+            await UserModel.updateOtherModels();
+          }
+        }
+        break;
+      default:
+        _passwordMsg = "Failed, bad response from server";
+        break;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 320 + 20 * 2),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
+      decoration: BoxDecoration(
+          borderRadius: const BorderRadius.all(Radius.circular(13)),
+          border: Border.all(color: Theme.of(context).colorScheme.background)),
+      child: Obx(() => gFFI.userModel.userName.value.isEmpty
+          ? _buildLoginForm(context)
+          : _buildAccountInfo(context)),
+    );
+  }
+
+  Widget _buildTitle(BuildContext context) {
+    return Row(children: [
+      Expanded(
+        child: Text(
+          translate('Account'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context)
+              .textTheme
+              .titleLarge
+              ?.merge(const TextStyle(height: 1)),
+        ),
+      ),
+    ]).marginOnly(bottom: 15);
+  }
+
+  Widget _buildLoginForm(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildTitle(context),
+        TextField(
+          controller: _username,
+          decoration: InputDecoration(
+            labelText: translate('Username'),
+            prefixIcon: DialogTextField.kUsernameIcon,
+            errorText: _usernameMsg,
+            errorMaxLines: 3,
+          ),
+          onChanged: (_) {
+            if (_usernameMsg != null) {
+              setState(() => _usernameMsg = null);
+            }
+          },
+          onSubmitted: (_) => _passwordFocus.requestFocus(),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _password,
+          focusNode: _passwordFocus,
+          obscureText: !_showPassword,
+          decoration: InputDecoration(
+            labelText: translate('Password'),
+            prefixIcon: DialogTextField.kPasswordIcon,
+            errorText: _passwordMsg,
+            errorMaxLines: 3,
+            suffixIcon: IconButton(
+              icon: Icon(
+                  _showPassword ? Icons.visibility : Icons.visibility_off),
+              onPressed: () => setState(() => _showPassword = !_showPassword),
+            ),
+          ),
+          onChanged: (_) {
+            if (_passwordMsg != null) {
+              setState(() => _passwordMsg = null);
+            }
+          },
+          onSubmitted: (_) => _onLogin(),
+        ),
+        if (_isInProgress) const LinearProgressIndicator().marginOnly(top: 12),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            SizedBox(
+              height: 28,
+              child: ElevatedButton(
+                onPressed: _isInProgress ? null : _onLogin,
+                child: Text(translate('Login')),
+              ),
+            ),
+          ],
+        ).marginOnly(top: 13),
+      ],
+    );
+  }
+
+  Widget _buildAccountInfo(BuildContext context) {
+    final avatarWidget = buildAvatarWidget(
+      avatar: bind.mainResolveAvatarUrl(avatar: gFFI.userModel.avatar.value),
+      size: 44,
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildTitle(context),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            children: [
+              if (avatarWidget != null) avatarWidget,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      gFFI.userModel.displayNameOrUserName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    SelectionArea(
+                      child: Text(
+                        '@${gFFI.userModel.userName.value}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Theme.of(context).textTheme.bodySmall?.color,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Flexible(
+              child: SizedBox(
+                height: 28,
+                child: ElevatedButton(
+                  onPressed: logOutConfirmDialog,
+                  child: Text(
+                    '${translate('Logout')} (${gFFI.userModel.accountLabelWithHandle})',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ).marginOnly(top: 13),
+      ],
+    );
+  }
+}

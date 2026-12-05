@@ -31,9 +31,20 @@ class _MyGroupState extends State<MyGroup> {
   Widget build(BuildContext context) {
     return Obx(() {
       if (!gFFI.userModel.isLogin) {
+        // PoliDesk: no desktop o login fica no painel de conta da home.
         return Center(
-            child: ElevatedButton(
-                onPressed: loginDialog, child: Text(translate("Login"))));
+            child: isDesktop
+                ? Text(
+                    'Faça login no painel acima para usar o grupo',
+                    style: TextStyle(
+                        color: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.color
+                            ?.withOpacity(0.6)),
+                  )
+                : ElevatedButton(
+                    onPressed: loginDialog, child: Text(translate("Login"))));
       } else if (gFFI.userModel.networkError.isNotEmpty) {
         return netWorkErrorWidget();
       } else if (gFFI.groupModel.groupLoading.value && gFFI.groupModel.emtpy) {
