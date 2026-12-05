@@ -16,6 +16,7 @@ import 'package:flutter_hbb/models/peer_model.dart';
 
 import '../../common.dart';
 import '../../common/formatter/id_formatter.dart';
+import '../../common/widgets/login.dart';
 import '../../common/widgets/peer_tab_page.dart';
 import '../../common/widgets/autocomplete.dart';
 import '../../models/platform_model.dart';
@@ -310,8 +311,14 @@ class _ConnectionPageState extends State<ConnectionPage>
             child: Column(
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Flexible(child: _buildRemoteIDTextField(context)),
+                // PoliDesk: painel de login/conta ao lado do box de conexão.
+                if (!bind.isDisableAccount())
+                  Flexible(
+                      child:
+                          LoginAccountPanel().marginOnly(left: 12, right: 12)),
               ],
             ).marginOnly(top: 22),
             SizedBox(height: 12),
