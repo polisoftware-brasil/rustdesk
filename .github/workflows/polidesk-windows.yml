@@ -145,6 +145,12 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
+      # A imagem windows-2022 de dez/2026 removeu o unzip do Git Bash, e o
+      # setup.sh do flutter-action (todas as versoes ate v2.23.0) usa unzip
+      # para extrair o SDK ("unzip: command not found").
+      - name: Install unzip (needed by flutter-action)
+        run: choco install -y unzip
+
       - name: Install flutter
         id: flutter
         uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225 # v2.12.0
