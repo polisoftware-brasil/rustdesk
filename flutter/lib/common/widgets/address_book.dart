@@ -829,7 +829,13 @@ class _AddressBookState extends State<AddressBook> {
         if (field.isEmpty) {
           // pass
         } else {
-          final tags = field.trim().split(RegExp(r"[\s,;\n]+"));
+          // Patch Polisoftware: espaco nao separa tags (nomes de tag com espaco);
+          // virgula, ponto e virgula e nova linha continuam separando
+          final tags = field
+              .split(RegExp(r"[,;\n]+"))
+              .map((t) => t.trim())
+              .where((t) => t.isNotEmpty)
+              .toList();
           field = tags.join(',');
           for (var t in [kUntagged, translate(kUntagged)]) {
             if (tags.contains(t)) {
@@ -850,7 +856,9 @@ class _AddressBookState extends State<AddressBook> {
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(translate("whitelist_sep")),
+            // Patch Polisoftware: texto proprio (a chave whitelist_sep e
+            // compartilhada com os dialogos de IP/ID whitelisting)
+            Text('Separado por vírgula, ponto e vírgula ou nova linha'),
             const SizedBox(
               height: 8.0,
             ),
