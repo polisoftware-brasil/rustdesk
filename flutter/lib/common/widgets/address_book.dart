@@ -367,16 +367,71 @@ class _AddressBookState extends State<AddressBook> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(translate('Tags')),
-        Listener(
-            onPointerDown: (e) {
-              final x = e.position.dx;
-              final y = e.position.dy;
-              menuPos = RelativeRect.fromLTRB(x, y, x, y);
-            },
-            onPointerUp: (_) => _showMenu(menuPos),
-            child: build_more(context, invert: true)),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildFilterModeSwitch(),
+            Listener(
+                onPointerDown: (e) {
+                  final x = e.position.dx;
+                  final y = e.position.dy;
+                  menuPos = RelativeRect.fromLTRB(x, y, x, y);
+                },
+                onPointerUp: (_) => _showMenu(menuPos),
+                child: build_more(context, invert: true)),
+          ],
+        ),
       ],
     );
+  }
+
+  // Patch Polisoftware: seletor visivel OU/E do filtro de tags — mesma opcao
+  // persistida do item "Filtrar por intersecao" do menu (filter-ab-by-intersection)
+  Widget _buildFilterModeSwitch() {
+    final isOptFixed = isOptionFixed(filterAbTagOption);
+    setMode(bool intersection) async {
+      await bind.mainSetLocalOption(
+          key: filterAbTagOption, value: intersection ? 'Y' : defaultOptionNo);
+      gFFI.abModel.filterByIntersection.value = intersection;
+    }
+
+    modeChip(String label, bool intersection, String tip) => Obx(() {
+          final selected =
+              gFFI.abModel.filterByIntersection.value == intersection;
+          return Tooltip(
+            message: tip,
+            waitDuration: const Duration(milliseconds: 500),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(4),
+              onTap:
+                  isOptFixed || selected ? null : () => setMode(intersection),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? MyTheme.lightTheme.primaryColor
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(label,
+                    style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: selected ? Colors.white : null)),
+              ),
+            ),
+          );
+        });
+
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      modeChip('OU', false,
+          'Mostrar dispositivos com QUALQUER uma das tags selecionadas'),
+      const SizedBox(width: 2),
+      modeChip('E', true,
+          'Mostrar apenas dispositivos com TODAS as tags selecionadas'),
+      const SizedBox(width: 4),
+    ]);
   }
 
   Widget _buildTagsPanelDivider() {
