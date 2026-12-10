@@ -215,6 +215,20 @@ pub fn core_main() -> Option<CoreMainAction> {
         {
             crate::platform::try_remove_temp_update_files();
             hbb_common::config::PeerConfig::preload_peers();
+            // Patch Polisoftware: janela aberta = acessivel (servidor in-process);
+            // o servico do Windows e o que da acesso permanente. Sem servico rodando
+            // (modo portatil ou servico removido), limpa a flag stop-service herdada
+            // para o registro no rendezvous iniciar sozinho.
+            if !no_server
+                && config::option2bool(
+                    "stop-service",
+                    &config::Config::get_option("stop-service"),
+                )
+                && (!crate::platform::is_installed()
+                    || !crate::platform::is_self_service_running())
+            {
+                config::Config::set_option("stop-service".to_owned(), "".to_owned());
+            }
         }
         std::thread::spawn(move || crate::start_server(false, no_server));
     } else {

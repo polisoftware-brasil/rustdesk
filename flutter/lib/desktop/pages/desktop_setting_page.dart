@@ -506,8 +506,25 @@ class _GeneralState extends State<_General> {
         return const Offstage();
       }
 
+      // Patch Polisoftware: instalado, a acao real e remover/recriar o servico
+      // do Windows (uninstall_service/install_service) — rotulos honestos e
+      // explicacao do modelo de acesso. Portatil mantem Parar/Iniciar.
+      final installed = bind.mainIsInstalled();
       return _Card(title: 'Service', children: [
-        _Button(serviceStop.value ? 'Start' : 'Stop', () {
+        if (installed)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 4),
+            child: Text(
+              'Com o serviço instalado, o computador fica acessível mesmo após '
+              'reiniciar e na tela de login. Sem o serviço, o acesso só funciona '
+              'enquanto o PoliDesk estiver aberto.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        _Button(
+            installed
+                ? (serviceStop.value ? 'Reinstalar serviço' : 'Remover serviço')
+                : (serviceStop.value ? 'Start' : 'Stop'), () {
           () async {
             serviceBtnEnabled.value = false;
             await start_service(serviceStop.value);

@@ -73,7 +73,12 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
                   onTap: () async {
                     await start_service(true);
                   },
-                  child: Text(translate("Start service"),
+                  // Patch Polisoftware: instalado, o link recria o servico do
+                  // Windows (install_service) — rotulo honesto
+                  child: Text(
+                      bind.mainIsInstalled()
+                          ? 'Reinstalar serviço'
+                          : translate("Start service"),
                       style: TextStyle(
                           decoration: TextDecoration.underline, fontSize: em)))
               .marginOnly(left: em),
