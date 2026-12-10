@@ -70,7 +70,13 @@ fn make_tray() -> hbb_common::ResultType<()> {
     // The tray icon is only shown when the service is running, so we don't need to check
     // the `stop-service` option here.
     let quit_i = if !hide_stop_service {
-        Some(MenuItem::new(translate("Stop service".to_owned()), true, None))
+        // Patch Polisoftware: a acao real e remover o servico do Windows
+        // (uninstall_service), nao apenas para-lo
+        Some(MenuItem::new(
+            "Remover serviço (desativa o acesso permanente)".to_owned(),
+            true,
+            None,
+        ))
     } else {
         None
     };
