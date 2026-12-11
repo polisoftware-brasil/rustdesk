@@ -255,11 +255,9 @@ class _PeerCardState extends State<_PeerCard>
         .map((e) => gFFI.abModel.getCurrentAbTagColor(e))
         .toList();
     return Tooltip(
-      message: !(isDesktop || isWebDesktop)
-          ? ''
-          : peer.tags.isNotEmpty
-              ? '${translate('Tags')}: ${peer.tags.join(', ')}'
-              : '',
+      richMessage: !(isDesktop || isWebDesktop)
+          ? const TextSpan(text: '')
+          : _tagsTooltipMessage(peer),
       child: Stack(children: [
         Obx(
           () => deco == null
@@ -391,9 +389,7 @@ class _PeerCardState extends State<_PeerCard>
         .map((e) => gFFI.abModel.getCurrentAbTagColor(e))
         .toList();
     return Tooltip(
-      message: peer.tags.isNotEmpty
-          ? '${translate('Tags')}: ${peer.tags.join(', ')}'
-          : '',
+      richMessage: _tagsTooltipMessage(peer),
       child: Stack(children: [
         child,
         if (_shouldBuildPasswordIcon(peer))
@@ -420,6 +416,32 @@ class _PeerCardState extends State<_PeerCard>
     } else {
       return list.sublist(0, n);
     }
+  }
+
+  // Patch Polisoftware: tooltip de tags do peer com uma tag por linha e o
+  // circulo da cor da tag a esquerda, como na lista de tags do address book.
+  // Um richMessage vazio faz o Tooltip devolver o child sem overlay (mesmo
+  // comportamento de message: '').
+  InlineSpan _tagsTooltipMessage(Peer peer) {
+    if (peer.tags.isEmpty) return const TextSpan(text: '');
+    final children = <InlineSpan>[TextSpan(text: '${translate('Tags')}:')];
+    for (final tag in peer.tags) {
+      children.add(const TextSpan(text: '\n'));
+      children.add(WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: Container(
+          width: 8,
+          height: 8,
+          margin: const EdgeInsets.only(right: 4),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: gFFI.abModel.getCurrentAbTagColor(tag),
+          ),
+        ),
+      ));
+      children.add(TextSpan(text: tag));
+    }
+    return TextSpan(children: children);
   }
 
   Widget checkBoxOrActionMorePortrait(Peer peer) {
