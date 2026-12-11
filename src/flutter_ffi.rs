@@ -2765,6 +2765,18 @@ pub fn main_get_printer_names() -> SyncReturn<String> {
 pub fn main_get_common(key: String) -> String {
     if key == "polidesk-version" {
         return crate::polidesk::POLIDESK_VERSION.to_owned();
+    } else if key == "polidesk-service-running" {
+        // Patch Polisoftware: estado REAL do servico do Windows (a opcao
+        // stop-service nao serve mais de proxy: o startup a limpa para o
+        // servidor in-process registrar sozinho)
+        #[cfg(target_os = "windows")]
+        return if crate::platform::is_self_service_running() {
+            "Y".to_owned()
+        } else {
+            "N".to_owned()
+        };
+        #[cfg(not(target_os = "windows"))]
+        return "N".to_owned();
     } else if key == "is-printer-installed" {
         #[cfg(target_os = "windows")]
         {
@@ -2879,6 +2891,16 @@ pub fn main_set_common(_key: String, _value: String) {
         return;
     } else if _key == "polidesk-update-me" {
         crate::polidesk::update_me();
+        return;
+    } else if _key == "polidesk-install-service" {
+        // Patch Polisoftware: instala/recria o servico do Windows mesmo com a
+        // opcao stop-service ja limpa (o caminho via set_option so dispara na
+        // transicao Y -> ""). Em thread: install_service eleva via UAC e,
+        // em caso de sucesso, encerra este processo.
+        #[cfg(target_os = "windows")]
+        std::thread::spawn(|| {
+            crate::platform::install_service();
+        });
         return;
     }
     #[cfg(target_os = "windows")]

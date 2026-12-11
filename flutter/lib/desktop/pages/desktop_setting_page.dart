@@ -408,6 +408,34 @@ class _GeneralState extends State<_General> {
       isWeb ? RxBool(false) : Get.find<RxBool>(tag: 'stop-service');
   RxBool serviceBtnEnabled = true.obs;
   final GlobalKey _minToolbarOptionKey = GlobalKey();
+  // Patch Polisoftware: estado REAL do servico do Windows (a opcao stop-service
+  // nao serve de proxy: o startup a limpa para o servidor in-process registrar)
+  final RxBool svcRunning = true.obs;
+  Timer? _svcStateTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!isWeb && bind.mainIsInstalled()) {
+      updateSvcRunning() async {
+        final v =
+            await bind.mainGetCommon(key: 'polidesk-service-running') == 'Y';
+        if (v != svcRunning.value) {
+          svcRunning.value = v;
+        }
+      }
+
+      updateSvcRunning();
+      _svcStateTimer = Timer.periodic(
+          const Duration(seconds: 1), (_) => updateSvcRunning());
+    }
+  }
+
+  @override
+  void dispose() {
+    _svcStateTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -523,11 +551,18 @@ class _GeneralState extends State<_General> {
           ),
         _Button(
             installed
-                ? (serviceStop.value ? 'Reinstalar serviço' : 'Remover serviço')
+                ? (svcRunning.value ? 'Remover serviço' : 'Instalar serviço')
                 : (serviceStop.value ? 'Start' : 'Stop'), () {
           () async {
             serviceBtnEnabled.value = false;
-            await start_service(serviceStop.value);
+            if (installed && !svcRunning.value) {
+              // instalar/recriar o servico mesmo com stop-service ja limpo
+              // (set_option so age na transicao da opcao)
+              await bind.mainSetCommon(
+                  key: 'polidesk-install-service', value: '');
+            } else {
+              await start_service(serviceStop.value);
+            }
             // enable the button after 1 second
             Future.delayed(const Duration(seconds: 1), () {
               serviceBtnEnabled.value = true;

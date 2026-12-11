@@ -77,7 +77,7 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
                   // Windows (install_service) — rotulo honesto
                   child: Text(
                       bind.mainIsInstalled()
-                          ? 'Reinstalar serviço'
+                          ? 'Instalar serviço'
                           : translate("Start service"),
                       style: TextStyle(
                           decoration: TextDecoration.underline, fontSize: em)))
