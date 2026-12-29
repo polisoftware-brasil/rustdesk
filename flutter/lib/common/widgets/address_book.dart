@@ -15,7 +15,6 @@ import 'package:flutter_hbb/models/ab_model.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
 import 'package:url_launcher/url_launcher_string.dart';
-import '../../desktop/widgets/dragable_divider.dart';
 import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
 import 'package:get/get.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
@@ -25,10 +24,6 @@ import 'dialog.dart';
 import 'login.dart';
 
 final hideAbTagsPanel = false.obs;
-
-const double kAbTagsPanelDefaultWidth = 200.0;
-const double kAbTagsPanelMinWidth = 140.0;
-const double kAbTagsPanelMaxWidth = 420.0;
 
 // Remove acentos e baixa a caixa para busca accent/case-insensitive de tags.
 String normalizeForSearch(String s) {
@@ -57,18 +52,6 @@ class _AddressBookState extends State<AddressBook> {
   var menuPos = RelativeRect.fill;
   final tagFilterText = ''.obs;
   final tagFilterController = TextEditingController();
-  final tagsPanelWidth = kAbTagsPanelDefaultWidth.obs;
-
-  @override
-  void initState() {
-    super.initState();
-    final w =
-        double.tryParse(bind.getLocalFlutterOption(k: kOptionAbTagsPanelWidth));
-    if (w != null) {
-      tagsPanelWidth.value =
-          w.clamp(kAbTagsPanelMinWidth, kAbTagsPanelMaxWidth).toDouble();
-    }
-  }
 
   @override
   void dispose() {
@@ -420,23 +403,6 @@ class _AddressBookState extends State<AddressBook> {
           'Mostrar apenas dispositivos com TODAS as tags selecionadas'),
       const SizedBox(width: 4),
     ]);
-  }
-
-  Widget _buildTagsPanelDivider() {
-    return Listener(
-      onPointerUp: (_) => bind.setLocalFlutterOption(
-          k: kOptionAbTagsPanelWidth, v: tagsPanelWidth.value.toString()),
-      child: DraggableDivider(
-        axis: Axis.vertical,
-        thickness: 3.0,
-        padding: const EdgeInsets.symmetric(horizontal: 4.0),
-        onPointerMove: (dx) {
-          tagsPanelWidth.value = (tagsPanelWidth.value + dx)
-              .clamp(kAbTagsPanelMinWidth, kAbTagsPanelMaxWidth)
-              .toDouble();
-        },
-      ),
-    );
   }
 
   Widget _buildTagFilter() {

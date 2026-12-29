@@ -54,18 +54,21 @@ class ResizableSidePanel extends StatefulWidget {
 class _ResizableSidePanelState extends State<ResizableSidePanel> {
   late double _width;
   double _cap = double.infinity;
+  // Patch Polisoftware: o painel pode crescer ate metade da largura disponivel
+  // (o upstream limita a maxWidth = 300). _maxW so e conhecido no build, entao
+  // o initState nao reduz uma largura salva maior que maxWidth.
+  double _maxW = ResizableSidePanel.maxWidth;
 
   @override
   void initState() {
     super.initState();
     final saved =
         double.tryParse(bind.mainGetLocalOption(key: widget.optionKey));
-    _width = _clamp(saved ?? widget.defaultWidth);
+    _width = max(saved ?? widget.defaultWidth, ResizableSidePanel.minWidth);
   }
 
   double _clamp(double w) =>
-      w.clamp(ResizableSidePanel.minWidth, ResizableSidePanel.maxWidth)
-          .toDouble();
+      w.clamp(ResizableSidePanel.minWidth, _maxW).toDouble();
 
   void _persist() => bind.mainSetLocalOption(
       key: widget.optionKey, value: _width.toStringAsFixed(0));
@@ -82,17 +85,21 @@ class _ResizableSidePanelState extends State<ResizableSidePanel> {
             max(room - _kPeerCardWidth,
                 min(ResizableSidePanel.minWidth, room - _kMinContentWidth)))
         : double.infinity;
+    _maxW = room.isFinite
+        ? max(ResizableSidePanel.maxWidth, room / 2)
+        : ResizableSidePanel.maxWidth;
+    final shown = min(min(_width, _cap), _maxW);
     final sign = Directionality.of(context) == TextDirection.rtl ? -1.0 : 1.0;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(width: min(_width, _cap), child: widget.child),
+        SizedBox(width: shown, child: widget.child),
         MouseRegion(
           cursor: SystemMouseCursors.resizeLeftRight,
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
-            onHorizontalDragUpdate: (details) => setState(() => _width =
-                _clamp(min(_width, _cap) + sign * details.delta.dx)),
+            onHorizontalDragUpdate: (details) => setState(() =>
+                _width = _clamp(shown + sign * details.delta.dx)),
             onHorizontalDragEnd: (_) => _persist(),
             onHorizontalDragCancel: _persist,
             child:
