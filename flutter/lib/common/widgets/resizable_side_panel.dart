@@ -98,8 +98,11 @@ class _ResizableSidePanelState extends State<ResizableSidePanel> {
           cursor: SystemMouseCursors.resizeLeftRight,
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
-            onHorizontalDragUpdate: (details) => setState(() =>
-                _width = _clamp(shown + sign * details.delta.dx)),
+            // Le os campos no momento do evento: mais de um drag update pode
+            // chegar entre frames, e um valor capturado no build perderia os
+            // deltas anteriores (barra mais lenta que o ponteiro).
+            onHorizontalDragUpdate: (details) => setState(() => _width = _clamp(
+                min(min(_width, _cap), _maxW) + sign * details.delta.dx)),
             onHorizontalDragEnd: (_) => _persist(),
             onHorizontalDragCancel: _persist,
             child:
